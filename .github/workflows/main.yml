@@ -75,4 +75,12 @@ jobs:
         with:
           path: site
 
+      # GitHub sometimes takes a moment to make the uploaded page visible; wait, and retry once
+      - run: sleep 20
       - uses: actions/deploy-pages@v4
+        id: deploy1
+        continue-on-error: true
+      - if: steps.deploy1.outcome == 'failure'
+        run: sleep 90
+      - if: steps.deploy1.outcome == 'failure'
+        uses: actions/deploy-pages@v4
