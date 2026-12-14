@@ -302,12 +302,12 @@ th[data-tip]{cursor:help}
     <div class="note" id="bets-note"></div>
     <div class="controls">
       <label>Market <select id="b-mkt"><option value="">All bet types</option><option value="spread">Spreads</option><option value="total">Totals</option><option value="moneyline">Moneylines</option></select></label>
-      <label>Show <select id="b-show"><option value="ours">Our picks (1 per game, any odds)</option><option value="">Best price picks</option><option value="all">Every +EV bet</option></select></label>
+      <label>Show <select id="b-show"><option value="">Value Picks (bettable)</option><option value="ours">Most likely winners (not bets)</option><option value="all">Every +EV bet</option></select></label>
       <label>Min EV <select id="b-ev"><option value="0.02">2%</option><option value="0.03">3%</option><option value="0.05">5%</option><option value="0">Show all</option></select></label>
     </div>
     <div class="panel tablewrap"><table id="t-bets"></table></div>
   </section>
-  <section id="games"><div class="legend"><span><b>Our pick</b> = the bet we think is most likely to hit, any odds.</span><span><span class="pill go">Strong</span> calls this sure hit 72%+</span><span><span class="pill go">Confident</span> 62 to 72%</span><span><span class="pill">Lean</span> 55 to 62%</span><span><span class="pill">Coin flip</span> under 55%</span></div><div class="grid" id="g-grid"></div></section>
+  <section id="games"><div class="legend"><span><b>Most likely</b> = who we think wins or covers, a guide, not a bet. <b>Bettable</b> = the value Pick, if the game has one.</span><span><span class="pill go">Strong</span> calls this sure hit 72%+</span><span><span class="pill go">Confident</span> 62 to 72%</span><span><span class="pill">Lean</span> 55 to 62%</span><span><span class="pill">Coin flip</span> under 55%</span></div><div class="grid" id="g-grid"></div></section>
   <section id="injuries">
     <p class="small" id="inj-sub"></p>
     <div class="controls">
@@ -390,7 +390,7 @@ const TODAY = new Date().toLocaleDateString("en-CA",{timeZone:ALL.tz});
 const allGames = ALL.order.flatMap(k => ALL.leagues[k].board.map(g => ({k, g})));
 $("#lsw").innerHTML = `<button style="--c:#2d5d8f" class="${HOMEMODE?"on":""}" onclick="location.hash='home';location.reload()"><b>Home</b><span>today at a glance</span></button>` +
   `<button style="--c:#2d5d8f" class="${DAYMODE?"on":""}" onclick="location.hash='day';location.reload()"><b>By day</b><span>${allGames.filter(x=>DAYKEY(x.g.kickoff)===TODAY).length} games today, all sports</span></button>` +
-  `<button style="--c:#c9862b" class="${TOPMODE?"on":""}" onclick="location.hash='top5';location.reload()"><b>Top 5</b><span>most confident picks</span></button>` + ALL.order.map(k => {
+  `<button style="--c:#c9862b" class="${TOPMODE?"on":""}" onclick="location.hash='top5';location.reload()"><b>Top 5</b><span>most likely winners</span></button>` + ALL.order.map(k => {
   const L = ALL.leagues[k];
   const n = L.board.filter(g => ["home_ml","away_ml"].some(s => g.best[s] && g.best[s].ev > 0 && g.best[s].price <= L.cfg.band_high && g.best[s].price >= L.cfg.band_low)).length;
   const day = new Date().toLocaleDateString("en-US",{timeZone:ALL.tz});
@@ -482,7 +482,7 @@ function betLabel(g,p){
   return `${p.side==="over"?"Over":"Under"} ${num(p.point,1).replace(/\.0$/,"")}`;
 }
 const SHOWALL = () => { const el = document.getElementById("b-show"); return el && el.value === "all"; };
-const SHOWOURS = () => { const el = document.getElementById("b-show"); return !el || el.value === "ours"; };
+const SHOWOURS = () => { const el = document.getElementById("b-show"); return !!el && el.value === "ours"; };
 function allPlays(minEv, mkt){
   const out = [];
   const now = new Date().toISOString();
@@ -863,13 +863,14 @@ function recHtml(g){
   const vk = vp ? Object.keys(MKT_OF).find(x => MKT_OF[x]===vp.market && SIDE_OF[x]===vp.side) : null;
   const why = whyText(g, k, false).replace(/ (The odds|The odds are)[^.]*\.$/, "");
   return `<div class="pick">
-      <div class="pk-top"><span class="pk-tag">Our pick</span><b>${esc(pickLabel(g,k))}</b>${r.conf?`<span class="pill ${confCls(r.conf)?"go":""}">${esc(r.conf)}</span>`:""}</div>
+      <div class="pk-top"><span class="pk-tag">Most likely</span><b>${esc(pickLabel(g,k))}</b>${r.conf?`<span class="pill ${confCls(r.conf)?"go":""}">${esc(r.conf)}</span>`:""}</div>
       <div class="pk-sub">Chance it hits <b>${pct(r.p_cover,0)}</b>${r.rate!=null?` · ${r.grouped?"calls this sure":"these calls"} were right <b>${pct(r.rate,0)}</b> over two seasons`:""}</div>
       <div class="whyline"><b>Why:</b> ${esc(why)}</div>
       ${wxText(g) ? `<div class="whyline">${esc(wxText(g))}</div>` : ""}
       <div class="whyline"><b>Price:</b> ${esc(priceLine(r.price))}</div>
       ${playPoints(g,k).some(x=>x[0]==="Heads up") ? `<div class="whyline" style="color:var(--warn)"><b>Heads up:</b> big gap vs DraftKings. Check injuries and lineups before betting.</div>` : ""}
-      ${vk && vk !== k ? `<div class="small">Best price on this game: ${esc(pickLabel(g, vk))} (the odds look most generous there, but it's less likely to hit).</div>` : ""}
+      <div class="small">A read on who wins, not a bet: picks like this lost about the sportsbook's cut (−4 to −5% a bet) in live tracking.</div>
+      ${vk ? `<div class="whyline" style="color:var(--accent)"><b>Bettable:</b> ${esc(pickLabel(g, vk))} (value Pick: the price looks better than the odds).</div>` : `<div class="small">No bettable value Pick on this game.</div>`}
     </div>`;
 }
 function cardHtml(g){
@@ -892,7 +893,7 @@ function cardHtml(g){
     ${matchupHtml(g)}
     ${hasLines ? callsHtml(g) : ""}
     ${pickHtml}
-    ${hasLines ? `<div class="mk-h">Price check: every bet on this game <span class="small" style="font-weight:400">(Pick here = best price, not most likely)</span></div>${marketsHtml(g)}` : ""}
+    ${hasLines ? `<div class="mk-h">Bettable check: every bet on this game <span class="small" style="font-weight:400">(Pick = value Pick, the one worth betting)</span></div>${marketsHtml(g)}` : ""}
     <details class="more"><summary>Show details</summary>
     <div class="kv">
       <div class="h"></div><div class="h r">Model</div><div class="h r">DraftKings</div>
@@ -1072,7 +1073,7 @@ if (P.length) drawPlayers(); else $("#t-players").innerHTML = `<tr><td class="em
   const C = D.clv, ml0 = {moneyline:"Moneyline", spread: D.key==="nhl"?"Puck line":"Spread", total:"Total"};
   const stPill = x => x.state === "benched" ? `<span class="pill pass">Bench: Lean only</span>` : `<span class="pill go">Picks on</span>`;
   const RS = (D.recs||{}).status || {n:0};
-  let h = `<h2>Our picks, live <span class="small" style="font-family:var(--body);font-weight:400">the one recommended bet per game, from Nov 10</span></h2>` +
+  let h = `<h2>Most likely winners, live <span class="small" style="font-family:var(--body);font-weight:400">one per game, from Nov 10 (a guide, not bets)</span></h2>` +
     (RS.n ? `<div class="tiles"><div class="tile"><div class="l">Record</div><div class="v">${RS.w}-${RS.l}${RS.p?`-${RS.p}`:""}</div><div class="s">${pct(RS.w/Math.max(1,RS.w+RS.l),0)} hit · expected ${pct(RS.exp/Math.max(1,RS.n),0)}</div></div>
       <div class="tile"><div class="l">Units, 1 per pick</div><div class="v ${RS.units>0?"pos":RS.units<0?"neg":""}">${sgn(RS.units,1)}</div><div class="s">${sgn(RS.units/Math.max(1,RS.n)*100,1)}% per bet</div></div></div>`
       : `<div class="panel"><div class="empty">Tracking started today. Picks show up here after their games end.</div></div>`);
@@ -1184,7 +1185,25 @@ function renderHome(){
       <div class="m">${esc(abbr(p.g,"away"))} @ ${esc(abbr(p.g,"home"))} · ${p.day===TODAY?"":esc(t12(p.day).toLocaleDateString("en-US",{weekday:"short"}))+" "}${time(p.g.kickoff)}</div>
       <div class="m"><b style="color:var(--ink)">${pct(p.r.p_cover,0)}</b> to hit${p.r.rate!=null?` · calls this sure were right ${pct(p.r.rate,0)}`:""}</div></div>`;
 
-  // 1. our picks for the focus day, most confident first
+  // 0. bettable: value Picks for the focus day
+  const vals = [];
+  for (const {k, g} of allGames){
+    if (DAYKEY(g.kickoff) !== focus || g.kickoff <= nowIso || !(g.plays||[]).length) continue;
+    useLeague(k);
+    const pl = g.plays[0], vk = Object.keys(MKT_OF).find(x => MKT_OF[x]===pl.market && SIDE_OF[x]===pl.side);
+    vals.push({k, g, vk, label: pickLabel(g, vk), b: g.best[vk]});
+  }
+  useLeague(CUR);
+  const VL = ALL.order.map(k => ALL.leagues[k].value_live || {n:0}).reduce((a,x) => ({n:a.n+x.n, w:a.w+x.w, l:a.l+x.l, units:a.units+x.units, beat:a.beat+x.beat, nclv:a.nclv+x.nclv}), {n:0,w:0,l:0,units:0,beat:0,nclv:0});
+  h += `<h2>Bettable ${focus===TODAY?"today":esc(dayName(focus))} <span class="small" style="font-family:var(--body);font-weight:400">value Picks: the price looks better than the odds</span></h2>
+    <p class="small">The only picks showing a possible edge so far. Live: ${VL.w}-${VL.l}, ${sgn(VL.units,1)} units${VL.nclv?`, beat DraftKings' closing line on ${VL.beat} of ${VL.nclv}`:""}. Not proven yet: stick to small, flat bets.</p>` +
+    (vals.length ? `<div class="hgrid">${vals.map(v => `<div class="hp" tabindex="0" style="--lc:${SPORTC[v.k]}" onclick="location.hash='day/${focus}';location.reload()">
+      <div class="t"><span><span class="lg" style="--lc:${SPORTC[v.k]}">${esc(ALL.leagues[v.k].league)}</span> <b>${esc(v.label)}</b></span><span class="pill go">Value</span></div>
+      <div class="m">${esc(abbr(v.g,"away"))} @ ${esc(abbr(v.g,"home"))} · ${time(v.g.kickoff)}</div>
+      <div class="m">Model <b style="color:var(--ink)">${pct(v.b.p_cover,0)}</b> vs price needs ${pct(M_implied(v.b.price),0)}</div></div>`).join("")}</div>`
+      : `<div class="panel"><div class="empty">No value Picks ${focus===TODAY?"today":"that day"}. Sitting out is fine.</div></div>`);
+
+  // 1. most likely winners for the focus day (a guide, not bets)
   const top = picks.filter(p=>p.day===focus).sort((a,b)=>score(b)-score(a));
   const feat = top.find(p => !p.pts.some(x=>x[0]==="Heads up")) || top[0];
   if (feat){
@@ -1193,7 +1212,7 @@ function renderHome(){
     const reason = feat.pts.find(x => x[0] === "Main reason" || x[0] === "Keeps it close");
     h += `<div class="hero" tabindex="0" onclick="${go(feat)}">
       <div class="side away" style="--tc:${c.away};--tx:${textOn(c.away)}"><div class="ct">${esc(feat.g.away.replace(abbr(feat.g,"away"),"").trim() || "Away")}</div><div class="nm">${esc(abbr(feat.g,"away"))}</div><div class="ct">${pct(1-feat.g.p_home,0)} to win</div></div>
-      <div class="mid"><div class="tag">${esc(ALL.leagues[feat.k].league)} · ${feat.day===TODAY?"tonight":esc(dayName(feat.day))} ${time(feat.g.kickoff)} · most confident pick</div>
+      <div class="mid"><div class="tag">${esc(ALL.leagues[feat.k].league)} · ${feat.day===TODAY?"tonight":esc(dayName(feat.day))} ${time(feat.g.kickoff)} · most likely winner</div>
         <div class="bet">${esc(feat.label)}</div>
         <div class="big">${pct(feat.r.p_cover,0)}</div><div class="bl">chance it hits${feat.r.rate!=null?` · calls this sure were right ${pct(feat.r.rate,0)}`:""}</div>
         ${reason ? `<div class="why1">${esc(reason[1])}</div>` : ""}</div>
@@ -1202,7 +1221,7 @@ function renderHome(){
     useLeague(CUR);
   }
   const rest = top.filter(p => p !== feat);
-  h += `<h2>Our picks ${focus===TODAY?"today":esc(dayName(focus))} <span class="small" style="font-family:var(--body);font-weight:400">one per game, most confident first, any odds</span></h2>` +
+  h += `<h2>Most likely winners ${focus===TODAY?"today":esc(dayName(focus))} <span class="small" style="font-family:var(--body);font-weight:400">who should win, not bets</span></h2>` +
        (rest.length ? `<div class="hgrid">${rest.slice(0,12).map(tile).join("")}</div>` + (rest.length > 12 ? `<div class="small">+${rest.length-12} more in By day.</div>` : "")
                     : !feat ? `<div class="panel"><div class="empty">No games with lines ${focus===TODAY?"today":"that day"}.</div></div>` : "");
 
@@ -1285,8 +1304,10 @@ function renderTop(){
   const days = Object.keys(T.days).sort();
   const nice = d => d === TODAY ? "Today" : new Date(d+"T12:00:00").toLocaleDateString("en-US",{weekday:"long",month:"short",day:"numeric"});
   const time = iso => new Date(iso).toLocaleTimeString("en-US",{timeZone:ALL.tz,hour:"numeric",minute:"2-digit"});
-  let h = `<div class="home-h"><h2>Top 5 picks</h2><span class="small">Updated ${when(ALL.generated)} · DraftKings lines</span></div>
-    <p class="small">The ${T.n||5} picks the analysis is most sure of each day, across every sport, at any odds. A pick only makes it if calls this sure have historically won about as often as its price needs to break even, or more. Nothing priced worse than ${price(T.min_price||-250)} (those are easy calls) and no coin flips, so some days have fewer than 5.</p>`;
+  const TL = (T.live||{n:0});
+  let h = `<div class="home-h"><h2>Top 5 most likely</h2><span class="small">Updated ${when(ALL.generated)} · DraftKings lines</span></div>
+    <p class="small">The ${T.n||5} picks the analysis is most sure of each day, across every sport, at any odds. A pick only makes it if calls this sure have historically won about as often as its price needs to break even, or more. Nothing priced worse than ${price(T.min_price||-250)} (those are easy calls) and no coin flips, so some days have fewer than 5.</p>
+    <div class="panel" style="border-left:4px solid var(--warn);padding:10px 12px;margin-bottom:12px"><b>Not a betting list.</b> These are the games the model is surest about, but DraftKings prices that in. Live so far: ${TL.n?`${TL.w}-${TL.l}, ${sgn(TL.units,1)} units (${sgn((TL.roi||0)*100,0)}% a bet)`:"no results yet"}. For bets, use the value Picks on Home or Best bets.</div>`;
   if (!days.length) h += `<div class="panel"><div class="empty">No picks yet for the next few days. Check back after the next update.</div></div>`;
   for (const d of days){
     const list = T.days[d];

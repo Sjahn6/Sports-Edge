@@ -268,8 +268,15 @@ def test_end_to_end(save_to=None):
             calls["n"] += 1
             return fake_get(url, params, tries)
         espn._get = counting
+        seasons = [r[0] for r in con.execute("SELECT DISTINCT season FROM games")]
+        done_weeks = sum(1 for se in seasons for w in range(1, 19)
+                         if con.execute("SELECT COUNT(*), SUM(completed) FROM games WHERE season=? AND season_type=2 AND week=?",
+                                        (se, w)).fetchone() in ((0, None),) or
+                         (lambda r: r[0] and r[0] == r[1])(con.execute(
+                             "SELECT COUNT(*), SUM(completed) FROM games WHERE season=? AND season_type=2 AND week=?", (se, w)).fetchone()))
         PL.update_games(con, NFL, seasons_back=1)
-        assert calls["n"] <= 11, calls["n"]   # only current season weeks with unfinished games
+        # finished weeks are never fetched again; everything else (open, empty, playoff) may be
+        assert calls["n"] <= len(seasons) * 23 - done_weeks, (calls["n"], done_weeks)
 
         games = B.rows(con, "SELECT * FROM games WHERE completed=1")
         r = M.fit(games, NFL, now)

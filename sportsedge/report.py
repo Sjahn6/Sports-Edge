@@ -86,6 +86,10 @@ def finish(con, leagues, data):
                 if f:
                     pl["first_point"], pl["first_price"], pl["first_utc"] = f["first_point"], f["first_price"], f["first_utc"]
         L["_recorded"] = True
+        vr = B.rows(con, "SELECT result, profit, clv FROM tracked WHERE league=? AND tier='Pick' AND result IS NOT NULL", (lg.key,))
+        L["value_live"] = {"n": len(vr), "w": sum(r["result"] == "W" for r in vr), "l": sum(r["result"] == "L" for r in vr),
+                           "units": sum(r["profit"] or 0 for r in vr),
+                           "beat": sum((r["clv"] or 0) > 0 for r in vr), "nclv": sum(r["clv"] is not None for r in vr)}
         L["recs"] = {"status": CLV.rec_status(con, lg),
                      "recent": [{k: r[k] for k in ("label", "game", "kickoff", "market", "first_price", "first_point",
                                                    "first_p", "result", "profit")} for r in CLV.rec_rows(con, lg)[:60]]}
